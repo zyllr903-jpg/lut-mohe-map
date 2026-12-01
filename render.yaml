@@ -1,0 +1,37 @@
+# Render Blueprint（方案 1：5 分钟 0 元极速手机试玩版）
+# 推送到 GitHub 后，在 Render 选择 New -> Blueprint 关联此仓库即可自动部署。
+#
+# 说明：
+# - 当前预设为极速试玩模式（MOHE_STORAGE_MODE=local + MOHE_AUTO_SEED=true），
+#   无需配置 Supabase，仅需填写管理员密码即可拿到免费 HTTPS 手机在线链接；
+# - 休眠/重启后临时测试数据会重置并重新自动生成两校区 16 条演示点；
+# - 后续升级「方案 2（数据与实拍图云端永久保存）」时，只需在 Render Environment 里
+#   将 MOHE_STORAGE_MODE 改为 s3、MOHE_AUTO_SEED 改为 false，并补齐 Supabase S3 与
+#   MOHE_DB_BACKUP_BUCKET 变量即可（详细步骤见 docs/deploy-checklist.md）。
+services:
+  - type: web
+    name: lut-mohe-map
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: MOHE_JWT_SECRET
+        generateValue: true
+      - key: MOHE_ADMIN_PASSWORD
+        sync: false
+      - key: MOHE_COOKIE_SECURE
+        value: "true"
+      - key: MOHE_COOKIE_SAMESITE
+        value: "lax"
+      - key: MOHE_ENABLE_DOCS
+        value: "false"
+      - key: MOHE_DAILY_PIN_LIMIT
+        value: "20"
+      - key: MOHE_STORAGE_MODE
+        value: "local"
+      - key: MOHE_AUTO_SEED
+        value: "true"

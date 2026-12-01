@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+backend/.venv/
+
+# 本地数据库与上传文件
+backend/data/*
+!backend/data/.gitkeep
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# 环境变量密钥（保留 *.env.example）
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# SQLite 本地备份与临时导出文件
+deploy/backups/
+gemini-code-*.json
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,30 @@
+# Docker 构建上下文忽略规则（根上下文需保留 shared/、backend/、frontend/）
+.git
+.gitignore
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# 密钥与本地数据
+.env
+.env.*
+backend/.env
+backend/.env.*
+frontend/.env
+frontend/.env.*
+backend/data/*
+!backend/data/.gitkeep
+deploy/backups
+
+# 依赖与构建缓存
+backend/.venv
+backend/**/__pycache__
+backend/**/*.pyc
+frontend/node_modules
+frontend/dist
+
+# 文档与临时文件
+docs/
+gemini-code-*.json
+提示语和线上推广.txt

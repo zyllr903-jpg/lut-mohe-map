@@ -1,0 +1,31 @@
+# ==============================================================================
+# 未来迁移正式版（学生云主机，如阿里云轻量云 / Azure for Students）的极简 HTTPS 配置
+# Caddy 会自动为你的域名申请与续期 Let's Encrypt HTTPS 证书，无需手动配 certbot。
+#
+# 使用步骤：
+#   1. 将下方 map.your-domain.com 替换为你的实际域名（已解析到服务器公网 IP）
+#   2. 单容器运行：docker run -d --name mohe-map --restart unless-stopped \
+#        -p 127.0.0.1:8000:8000 --env-file backend/.env \
+#        -v $(pwd)/backend/data:/app/backend/data lut-mohe-map
+#   3. 运行 Caddy：caddy run --config deploy/Caddyfile
+# ==============================================================================
+
+map.your-domain.com {
+	encode zstd gzip
+
+	# 限制单次上传体积（前端已压缩缩略图 <= 80KB、原图 <= 300KB，留 2MB 足够应对 multipart 开销）
+	request_body {
+		max_size 2MB
+	}
+
+	# 基础安全响应头
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+	}
+
+	# 反代至本机单容器（自动处理 /、/admin SPA、/api 与 /uploads）
+	reverse_proxy 127.0.0.1:8000 {
+		header_up X-Real-IP {remote_host}
+	}
+}
