@@ -1,0 +1,134 @@
+{
+  "project_name": "示例大学磨合地图",
+  "school_name": "示例大学",
+  "short_title": "磨合地图",
+  "site_subtitle": "主校区 · 东校区轻量级众包微观指路",
+  "site_description": "示例大学轻量级众包微观指路地图，专治导航到楼下却找不到入口、校车点、卫生间与楼层通道的最后 100 米迷茫。",
+  "about_text": "“示例大学磨合地图”由在校生与校友共同维护，旨在分享校园实用指路细节。所有点位信息仅供参考，若遇校园改造或调整，请以现场实际情况为准。请勿发布商业广告、虚假指引或泄露他人隐私的内容。如发现信息有误或已搬迁，欢迎随手点击“已失效”或举报，一起帮同学少走弯路。",
+  "search_placeholder": "搜楼名/俗称或关键词（如：一教、新图、快递站）",
+  "nickname_placeholder": "例如：校园指路人",
+  "ar_panorama_url": "",
+  "ar_panorama_label": "AR 全景",
+  "campus_order": [
+    "main",
+    "east"
+  ],
+  "default_campus": "main",
+  "tile_padding_deg": 0.04,
+  "campuses": {
+    "main": {
+      "id": "main",
+      "name": "主校区",
+      "short_name": "主校区",
+      "address": "请替换为学校主校区详细地址",
+      "needs_osm_verification": true,
+      "center": [
+        30.5365,
+        114.3642
+      ],
+      "default_zoom": 16,
+      "bounds": {
+        "south": 30.528,
+        "west": 114.355,
+        "north": 30.545,
+        "east": 114.374
+      },
+      "note": "请务必替换为 OpenStreetMap 原生 WGS-84 经纬度，切勿直接复制高德/百度 GCJ-02 坐标；若学校只有一个校区，直接删除下方 east 节点并把 campus_order 改为 [\"main\"] 即可。"
+    },
+    "east": {
+      "id": "east",
+      "name": "东校区",
+      "short_name": "东校区",
+      "address": "请替换为分校区地址（单校区学校可删除整个 east 节点）",
+      "needs_osm_verification": true,
+      "center": [
+        30.541,
+        114.392
+      ],
+      "default_zoom": 16,
+      "bounds": {
+        "south": 30.534,
+        "west": 114.384,
+        "north": 30.548,
+        "east": 114.4
+      },
+      "note": "支持任意数量校区（1~N 个，支持异地分校区），后端瓦片白名单会自动按每个校区的 bounds 外扩 tile_padding_deg 计算。"
+    }
+  },
+  "categories": [
+    {
+      "id": "shuttle",
+      "label": "校车/公交",
+      "color": "#2563EB"
+    },
+    {
+      "id": "entrance",
+      "label": "入口/通道",
+      "color": "#059669"
+    },
+    {
+      "id": "restroom",
+      "label": "卫生间",
+      "color": "#0891B2"
+    },
+    {
+      "id": "indoor",
+      "label": "室内/楼层",
+      "color": "#7C3AED"
+    },
+    {
+      "id": "life",
+      "label": "食堂/生活",
+      "color": "#D97706"
+    },
+    {
+      "id": "temp_alert",
+      "label": "临时避坑",
+      "color": "#DC2626"
+    }
+  ],
+  "building_aliases": {
+    "main": [
+      {
+        "canonical": "第一教学楼",
+        "aliases": [
+          "一教",
+          "1教",
+          "老一教"
+        ]
+      },
+      {
+        "canonical": "主校区图书馆",
+        "aliases": [
+          "主图",
+          "老图",
+          "图书馆"
+        ]
+      },
+      {
+        "canonical": "大学生活动中心",
+        "aliases": [
+          "大活",
+          "学活"
+        ]
+      }
+    ],
+    "east": [
+      {
+        "canonical": "东区综合教学楼",
+        "aliases": [
+          "东教",
+          "综教"
+        ]
+      },
+      {
+        "canonical": "东区快递服务中心",
+        "aliases": [
+          "菜鸟驿站",
+          "快递站",
+          "拿快递"
+        ]
+      }
+    ]
+  }
+}
