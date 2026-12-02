@@ -4,7 +4,7 @@ import 'leaflet/dist/leaflet.css'
 import { MarkerClusterGroup } from 'leaflet.markercluster'
 import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
 import type { Campus, Category } from '../data/campuses'
-import type { PinItem } from '../services/api'
+import { resolveApiUrl, type PinItem } from '../services/api'
 import type { UserPosition } from '../services/geo'
 
 interface MapViewProps {
@@ -25,9 +25,14 @@ interface MapViewProps {
   onTileError?: () => void
 }
 
-const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+// 默认走同域后端瓦片缓存转发，解决国内手机不翻墙直连 tile.openstreetmap.org 超时问题
+const OSM_TILE_URL = resolveApiUrl('/api/tiles/{z}/{x}/{y}.png')
 const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 贡献者'
+const LANZHOU_TILE_BOUNDS: L.LatLngBoundsExpression = [
+  [35.98, 103.65],
+  [36.12, 103.88],
+]
 
 // 预留顶部搜索筛选栏与底部抽屉的遮挡区域
 const FIT_PADDING_TOP_LEFT: L.PointTuple = [16, 152]
@@ -92,6 +97,8 @@ export default function MapView({
       zoomDelta: 0.5,
       minZoom: 12,
       maxZoom: 19,
+      maxBounds: LANZHOU_TILE_BOUNDS,
+      maxBoundsViscosity: 0.7,
       center: campus.center,
       zoom: campus.default_zoom,
     })
@@ -100,7 +107,11 @@ export default function MapView({
     )
 
     let reported = false
-    L.tileLayer(OSM_TILE_URL, { maxZoom: 19, attribution: OSM_ATTRIBUTION, crossOrigin: true })
+    L.tileLayer(OSM_TILE_URL, {
+      maxZoom: 19,
+      bounds: LANZHOU_TILE_BOUNDS,
+      attribution: OSM_ATTRIBUTION,
+    })
       .on('tileerror', () => {
         if (!reported) {
           reported = true
