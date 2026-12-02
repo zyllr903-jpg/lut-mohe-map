@@ -43,7 +43,13 @@ export default function AuthModal({ onSuccess, onClose }: AuthModalProps) {
           : await loginUser(cleanName, password)
       onSuccess(res.user)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : '网络异常，请稍后重试')
+      if (err instanceof ApiError && err.status === 408 && mode === 'register') {
+        setError(
+          '请求超时（可能是云端刚唤醒），请再点一次；若提示昵称已被使用，切到「已有账号登录」即可。',
+        )
+      } else {
+        setError(err instanceof ApiError ? err.message : '网络异常，请稍后重试')
+      }
     } finally {
       setSubmitting(false)
     }

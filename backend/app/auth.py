@@ -23,7 +23,8 @@ def hash_password(password: str) -> str:
     raw = password.encode("utf-8")
     if len(raw) > 72:
         raise HTTPException(status_code=400, detail="密码过长，请控制在 72 字节以内")
-    return bcrypt.hashpw(raw, bcrypt.gensalt()).decode("utf-8")
+    # rounds=10 在低配免费 CPU 上比默认 12 快约 4 倍，同时保持行业标准安全性，且与旧哈希完全兼容
+    return bcrypt.hashpw(raw, bcrypt.gensalt(rounds=10)).decode("utf-8")
 
 
 def verify_password(password: str, password_hash: str) -> bool:

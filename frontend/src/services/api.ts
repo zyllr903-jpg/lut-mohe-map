@@ -373,9 +373,13 @@ async function requestJson<T>(
     timeoutMs = 15000,
   } = options
   const ctrl = new AbortController()
+  let timedOut = false
   const onAbort = () => ctrl.abort()
   signal?.addEventListener('abort', onAbort, { once: true })
-  const timer = window.setTimeout(() => ctrl.abort(), timeoutMs)
+  const timer = window.setTimeout(() => {
+    timedOut = true
+    ctrl.abort()
+  }, timeoutMs)
 
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (contentType) headers['Content-Type'] = contentType
@@ -399,14 +403,19 @@ async function requestJson<T>(
       throw new ApiError(res.status, await parseErrorMessage(res))
     }
     return (await res.json()) as T
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiError(408, '请求超时（服务器可能刚唤醒或网络偏慢），请稍后再试一次')
+    }
+    throw err
   } finally {
     window.clearTimeout(timer)
     signal?.removeEventListener('abort', onAbort)
   }
 }
 
-export const fetchHealth = () => requestJson<HealthResponse>('/api/health', { timeoutMs: 8000 })
-export const fetchConfig = () => requestJson<AppConfig>('/api/config', { timeoutMs: 8000 })
+export const fetchHealth = () => requestJson<HealthResponse>('/api/health', { timeoutMs: 25000 })
+export const fetchConfig = () => requestJson<AppConfig>('/api/config', { timeoutMs: 25000 })
 
 export async function fetchPins(query: PinQuery, signal?: AbortSignal): Promise<PinListResponse> {
   const params = new URLSearchParams()
@@ -418,7 +427,10 @@ export async function fetchPins(query: PinQuery, signal?: AbortSignal): Promise<
     params.set('lng', String(query.lng))
   }
   const qs = params.toString()
-  const res = await requestJson<PinListResponse>(qs ? `/api/pins?${qs}` : '/api/pins', { signal })
+  const res = await requestJson<PinListResponse>(qs ? `/api/pins?${qs}` : '/api/pins', {
+    signal,
+    timeoutMs: 30000,
+  })
   return { ...res, items: res.items.map(normalizePinUrls) }
 }
 
@@ -442,6 +454,7 @@ export async function registerUser(username: string, password: string): Promise<
     method: 'POST',
     contentType: 'application/json',
     body: JSON.stringify({ username, password }),
+    timeoutMs: 45000,
   })
   setStoredToken(res.token)
   return res
@@ -452,6 +465,7 @@ export async function loginUser(username: string, password: string): Promise<Aut
     method: 'POST',
     contentType: 'application/json',
     body: JSON.stringify({ username, password }),
+    timeoutMs: 45000,
   })
   setStoredToken(res.token)
   return res
@@ -488,7 +502,7 @@ export async function createPin(payload: CreatePinPayload): Promise<PinItem> {
     method: 'POST',
     body: fd,
     auth: true,
-    timeoutMs: 25000,
+    timeoutMs: 45000,
   })
   return normalizePinUrls(pin)
 }
@@ -514,7 +528,7 @@ export async function createPinRevision(
     method: 'POST',
     body: fd,
     auth: true,
-    timeoutMs: 25000,
+    timeoutMs: 45000,
   })
   return normalizePinUrls(pin)
 }
