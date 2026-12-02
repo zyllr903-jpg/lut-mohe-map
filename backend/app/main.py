@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import DEFAULT_ADMIN_PASSWORD, DEFAULT_JWT_SECRET, settings
 from .db import init_db
 from .db_sync import flush_db_backup, restore_db_if_needed
-from .routers import admin, auth, pins, system, tiles
+from .routers import admin, auth, media, pins, system, tiles
 
 logger = logging.getLogger("mohe.app")
 
@@ -72,6 +72,7 @@ app.include_router(auth.router)
 app.include_router(pins.router)
 app.include_router(admin.router)
 app.include_router(tiles.router)
+app.include_router(media.router)
 
 
 def _mount_frontend_spa(dist_dir: Path) -> None:

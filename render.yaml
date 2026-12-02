@@ -1,13 +1,21 @@
-# Render Blueprint（方案 1：5 分钟 0 元极速手机试玩版）
-# 推送到 GitHub 后，在 Render 选择 New -> Blueprint 关联此仓库即可自动部署。
+# Render Blueprint（0 元长期运行版：新加坡节点 + 单容器 + 同域瓦片/图片缓存 + SQLite 每日云快照）
 #
 # 说明：
-# - 当前预设为极速试玩模式（MOHE_STORAGE_MODE=local + MOHE_AUTO_SEED=true），
-#   无需配置 Supabase，仅需填写管理员密码即可拿到免费 HTTPS 手机在线链接；
-# - 休眠/重启后临时测试数据会重置并重新自动生成两校区 16 条演示点；
-# - 后续升级「方案 2（数据与实拍图云端永久保存）」时，只需在 Render Environment 里
-#   将 MOHE_STORAGE_MODE 改为 s3、MOHE_AUTO_SEED 改为 false，并补齐 Supabase S3 与
-#   MOHE_DB_BACKUP_BUCKET 变量即可（详细步骤见 docs/deploy-checklist.md）。
+# - 标记 sync: false 的环境变量由 Render 控制台 Environment 持久化管理，推送新代码不会被覆盖；
+# - 切换到长期不丢数据模式（Supabase Storage 免费 1GB，免信用卡）：
+#   1) 在 Supabase 新加坡区建两个桶：mohe-images（图片）与 mohe-backups（务必 Private 私有）；
+#   2) 在 Render -> Environment 填入：
+#        MOHE_STORAGE_MODE=s3
+#        MOHE_AUTO_SEED=false
+#        MOHE_S3_ENDPOINT=https://<project_ref>.supabase.co/storage/v1/s3
+#        MOHE_S3_REGION=ap-southeast-1
+#        MOHE_S3_BUCKET=mohe-images
+#        MOHE_S3_ACCESS_KEY=<你的S3_Access_Key>
+#        MOHE_S3_SECRET_KEY=<你的S3_Secret_Key>
+#        MOHE_S3_PUBLIC_BASE_URL=/api/media
+#        MOHE_DB_BACKUP_BUCKET=mohe-backups
+#        MOHE_DB_BACKUP_S3_KEY=sqlite/mohe.db
+#   3) 搭配免费 UptimeRobot 每 10 分钟 ping /api/health，实现 Render 永不休眠 + Supabase 永不暂停。
 services:
   - type: web
     name: lut-mohe-map
@@ -29,9 +37,29 @@ services:
         value: "lax"
       - key: MOHE_ENABLE_DOCS
         value: "false"
-      - key: MOHE_DAILY_PIN_LIMIT
-        value: "20"
-      - key: MOHE_STORAGE_MODE
-        value: "local"
-      - key: MOHE_AUTO_SEED
+      - key: MOHE_S3_FORCE_PATH_STYLE
         value: "true"
+      - key: MOHE_DB_BACKUP_DEBOUNCE_SECONDS
+        value: "8"
+      - key: MOHE_DAILY_PIN_LIMIT
+        sync: false
+      - key: MOHE_STORAGE_MODE
+        sync: false
+      - key: MOHE_AUTO_SEED
+        sync: false
+      - key: MOHE_S3_ENDPOINT
+        sync: false
+      - key: MOHE_S3_REGION
+        sync: false
+      - key: MOHE_S3_BUCKET
+        sync: false
+      - key: MOHE_S3_ACCESS_KEY
+        sync: false
+      - key: MOHE_S3_SECRET_KEY
+        sync: false
+      - key: MOHE_S3_PUBLIC_BASE_URL
+        sync: false
+      - key: MOHE_DB_BACKUP_BUCKET
+        sync: false
+      - key: MOHE_DB_BACKUP_S3_KEY
+        sync: false

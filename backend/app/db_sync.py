@@ -15,6 +15,8 @@ import logging
 import sqlite3
 import tempfile
 import threading
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -22,10 +24,15 @@ from .config import settings
 
 logger = logging.getLogger("mohe.db_sync")
 
+CST_TZ = timezone(timedelta(hours=8))
+KEEPALIVE_INTERVAL_SECONDS = 12 * 3600
+
 _lock = threading.Lock()
 _timer: threading.Timer | None = None
 _dirty = False
 _client_cache: Any = None
+_last_daily_tag: str | None = None
+_last_keepalive_ts: float = 0.0
 
 
 def is_db_sync_enabled() -> bool:
@@ -107,8 +114,19 @@ def restore_db_if_needed() -> bool:
         return False
 
 
+def _build_daily_key(base_key: str, day_tag: str) -> str:
+    clean = base_key.strip().lstrip("/")
+    if "/" in clean:
+        prefix, name = clean.rsplit("/", 1)
+        stem = name.rsplit(".", 1)[0]
+        return f"{prefix}/daily/{stem}-{day_tag}.db"
+    stem = clean.rsplit(".", 1)[0]
+    return f"daily/{stem}-{day_tag}.db"
+
+
 def backup_db_now() -> bool:
-    """使用 SQLite Online Backup API 生成 WAL 一致性快照并上传到私有桶。"""
+    """使用 SQLite Online Backup API 生成 WAL 一致性快照并上传到私有桶（附每日历史归档）。"""
+    global _last_daily_tag, _last_keepalive_ts
     if not is_db_sync_enabled():
         return False
     db_path = settings.db_path
@@ -131,18 +149,38 @@ def backup_db_now() -> bool:
             src.close()
 
         client = _get_s3_client()
+        extra = {"ContentType": "application/x-sqlite3"}
         client.upload_file(
             str(tmp_file),
             settings.db_backup_bucket,
             settings.db_backup_s3_key,
-            ExtraArgs={"ContentType": "application/x-sqlite3"},
+            ExtraArgs=extra,
         )
+        size_bytes = tmp_file.stat().st_size
         logger.info(
             "已同步 SQLite 快照至 s3://%s/%s（%d 字节）",
             settings.db_backup_bucket,
             settings.db_backup_s3_key,
-            tmp_file.stat().st_size,
+            size_bytes,
         )
+
+        # 每天首次备份顺手存一份按日命名的历史快照，方便误操作回滚
+        day_tag = datetime.now(CST_TZ).strftime("%Y%m%d")
+        if _last_daily_tag != day_tag:
+            daily_key = _build_daily_key(settings.db_backup_s3_key, day_tag)
+            try:
+                client.upload_file(
+                    str(tmp_file),
+                    settings.db_backup_bucket,
+                    daily_key,
+                    ExtraArgs=extra,
+                )
+                _last_daily_tag = day_tag
+                logger.info("已留存每日归档快照：s3://%s/%s", settings.db_backup_bucket, daily_key)
+            except Exception as daily_exc:
+                logger.warning("上传每日归档快照失败（不影响主快照）：%s", daily_exc)
+
+        _last_keepalive_ts = time.monotonic()
         return True
     except Exception as exc:
         logger.warning("上传 SQLite 云端快照失败：%s", exc)
@@ -150,6 +188,32 @@ def backup_db_now() -> bool:
     finally:
         if tmp_file is not None:
             tmp_file.unlink(missing_ok=True)
+
+
+def touch_cloud_keepalive() -> None:
+    """低频保活探测（最多每 12 小时后台执行 1 次），防止 Supabase 免费项目因 7 天无活动自动暂停。"""
+    global _last_keepalive_ts
+    if not is_db_sync_enabled():
+        return
+    now_m = time.monotonic()
+    with _lock:
+        if _last_keepalive_ts > 0 and (now_m - _last_keepalive_ts) < KEEPALIVE_INTERVAL_SECONDS:
+            return
+        _last_keepalive_ts = now_m
+
+    def _ping() -> None:
+        try:
+            client = _get_s3_client()
+            client.list_objects_v2(
+                Bucket=settings.db_backup_bucket,
+                Prefix=settings.db_backup_s3_key,
+                MaxKeys=1,
+            )
+            logger.info("已完成云端存储低频保活心跳。")
+        except Exception as exc:
+            logger.debug("云端存储保活心跳未成功：%s", exc)
+
+    threading.Thread(target=_ping, daemon=True).start()
 
 
 def _debounced_runner() -> None:

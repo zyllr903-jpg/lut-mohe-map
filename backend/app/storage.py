@@ -138,9 +138,19 @@ class S3StorageProvider(StorageProvider):
         if not raw:
             return
         prefix = f"{self.public_base_url}/"
-        key = raw[len(prefix) :] if raw.startswith(prefix) else raw
+        if raw.startswith(prefix):
+            key = raw[len(prefix) :]
+        elif raw.startswith("/api/media/"):
+            key = raw[len("/api/media/") :]
+        else:
+            key = raw
         clean = _normalize_key(key)
         self.client.delete_object(Bucket=self.bucket, Key=clean)
+        # 同步清理服务端同域图片代理缓存
+        cache_root = (settings.uploads_dir.parent / "media_cache").resolve()
+        cache_file = (cache_root / clean).resolve()
+        if cache_root in cache_file.parents and cache_file.is_file():
+            cache_file.unlink(missing_ok=True)
 
 
 @lru_cache(maxsize=1)

@@ -8,13 +8,14 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from pydantic import BaseModel, Field
 
 from ..auth import get_current_user
 from ..config import settings
 from ..db import get_conn
 from ..db_sync import schedule_db_backup
+from ..rate_limit import check_rate_limit, get_client_ip
 from ..storage import get_storage_provider
 from .system import load_campuses
 
@@ -716,7 +717,20 @@ def vote_pin(pin_id: int, payload: VotePayload) -> dict[str, Any]:
 
 
 @router.post("/pins/{pin_id}/report", status_code=status.HTTP_201_CREATED)
-def report_pin(pin_id: int, payload: ReportPayload) -> dict[str, Any]:
+def report_pin(pin_id: int, payload: ReportPayload, request: Request) -> dict[str, Any]:
+    client_ip = get_client_ip(request)
+    check_rate_limit(
+        f"report_pin:{client_ip}:{pin_id}",
+        limit=1,
+        window_seconds=86400,
+        detail="你已经举报过该指引点，感谢反馈，无需重复提交",
+    )
+    check_rate_limit(
+        f"report_all:{client_ip}",
+        limit=10,
+        window_seconds=600,
+        detail="举报操作过于频繁，请稍后再试",
+    )
     clean_detail: str | None = None
     if payload.detail is not None and payload.detail.strip():
         clean_detail = payload.detail.strip()[:200]

@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 
 from ..config import settings
 from ..db import db_status
-from ..db_sync import is_db_sync_enabled
+from ..db_sync import is_db_sync_enabled, touch_cloud_keepalive
 
 router = APIRouter(prefix="/api", tags=["system"])
 
@@ -38,6 +38,7 @@ def load_campuses() -> dict:
 @router.get("/health")
 def health() -> dict:
     db = db_status()
+    touch_cloud_keepalive()
     return {
         "status": "ok" if db["ok"] else "degraded",
         "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),

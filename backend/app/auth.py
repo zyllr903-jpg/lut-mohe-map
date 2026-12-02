@@ -12,6 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .config import settings
 from .db import get_conn
+from .rate_limit import assert_not_locked, get_client_ip, record_failure_and_check, reset_bucket
 
 AUTH_COOKIE_NAME = "mohe_token"
 ADMIN_TOKEN_HEADER = "X-Admin-Token"
@@ -119,10 +120,24 @@ def require_admin(
     """管理员鉴权：支持 Header X-Admin-Token（管理员密码）或管理员角色 JWT。"""
     admin_token = request.headers.get(ADMIN_TOKEN_HEADER)
     if admin_token is not None:
+        fail_key = f"admin_fail:{get_client_ip(request)}"
+        assert_not_locked(
+            fail_key,
+            limit=10,
+            window_seconds=600,
+            detail="管理员密码错误次数过多，请 10 分钟后再试",
+        )
         if settings.admin_password and hmac.compare_digest(
             admin_token.strip(), settings.admin_password
         ):
+            reset_bucket(fail_key)
             return {"auth_type": "admin_token", "role": "admin"}
+        record_failure_and_check(
+            fail_key,
+            limit=10,
+            window_seconds=600,
+            detail="管理员密码错误次数过多，请 10 分钟后再试",
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="管理员密码不正确",

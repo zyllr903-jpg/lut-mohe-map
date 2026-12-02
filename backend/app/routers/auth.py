@@ -5,7 +5,7 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from ..auth import (
@@ -18,6 +18,7 @@ from ..auth import (
 from ..config import settings
 from ..db import get_conn
 from ..db_sync import schedule_db_backup
+from ..rate_limit import check_rate_limit, get_client_ip
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -54,7 +55,13 @@ def _set_auth_cookie(response: Response, token: str) -> None:
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterPayload, response: Response) -> dict[str, Any]:
+def register(payload: RegisterPayload, request: Request, response: Response) -> dict[str, Any]:
+    check_rate_limit(
+        f"register:{get_client_ip(request)}",
+        limit=10,
+        window_seconds=3600,
+        detail="当前网络注册过于频繁，请稍后再试",
+    )
     username = _clean_username(payload.username)
     pw_hash = hash_password(payload.password)
     now_iso = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -88,7 +95,13 @@ def register(payload: RegisterPayload, response: Response) -> dict[str, Any]:
 
 
 @router.post("/login")
-def login(payload: LoginPayload, response: Response) -> dict[str, Any]:
+def login(payload: LoginPayload, request: Request, response: Response) -> dict[str, Any]:
+    check_rate_limit(
+        f"login:{get_client_ip(request)}",
+        limit=20,
+        window_seconds=600,
+        detail="登录尝试过于频繁，请稍后再试",
+    )
     username = payload.username.strip()
     with get_conn() as conn:
         row = conn.execute(
